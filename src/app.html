@@ -117,6 +117,7 @@ svg text{font-family:inherit;fill:var(--ink)}
 .bx.missed{background:var(--bad5);border-color:var(--bad);color:var(--bad)}
 .bx.na{background:var(--grey5);border-color:#99999A;color:var(--muted)}
 .bx.later{background:var(--grey5);border-color:var(--grey);cursor:default}
+.bx:disabled{cursor:default}
 .bx.spare{border-style:dashed;border-color:#B9B9B1;background:#fff}
 .bx.nt{box-shadow:0 0 0 2px var(--pgold)}
 .ro .bx{pointer-events:none}
@@ -433,8 +434,8 @@ function starts(every,m){ // period start dates counted in month m
 function weeksShown(m){const w=starts("week",m),first=new Date(PL.year,m,1);
   if(first.getDay()!==1){const p=addD(first,-((first.getDay()+6)%7));if(p.getFullYear()===PL.year)w.unshift(p)}return w}
 function state(it,d,n){const r=slotOf(it,d,n);if(r)return r.s==="na"?"na":"done";const t=today();
+  if(!drawn(it,d))return"spare";
   if(d>t)return"later";
-  if(it.g.pool&&!drawn(it,d))return"spare";
   if(endOf(it,d)<t)return it.g.pool&&poolDone(it.g,d)>=it.g.pool?"spare":"missed";
   return"open"}
 const poolDone=(g,d)=>g.items.filter(i=>(slotOf(i,d,1)||{}).s==="done").length;
@@ -454,7 +455,7 @@ const when=(it,d)=>it.every==="day"?fd(iso(d)):it.every==="week"?"week of "+fd(i
 const LBL={done:"done",missed:"missed",open:"to do now",na:"not required",later:"not open yet",spare:"not drawn this week"};
 function boxes(it,d,big){let h="";for(let n=1;n<=it.n;n++){const s=state(it,d,n),r=slotOf(it,d,n);
   const t=`${it.title}, ${when(it,d)}${it.n>1?`, ${n} of ${it.n}`:""}: ${LBL[s]}${r?` by ${r.by}, ${new Date(r.at).toLocaleString("en-AU",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}${r.note?`. ${r.note}`:""}`:""}`;
-  h+=`<button class="bx ${s}${big?" lg":""}${r&&r.note?" nt":""}" data-k="${it.id}|${iso(d)}|${n}"${s==="later"?" disabled":""} title="${esc(t)}" aria-label="${esc(t)}">${s==="done"?"&#10003;":s==="missed"?"!":s==="na"?"&ndash;":""}</button>`}return h}
+  h+=`<button class="bx ${s}${big?" lg":""}${r&&r.note?" nt":""}" data-k="${it.id}|${iso(d)}|${n}"${!r&&d>today()?" disabled":""} title="${esc(t)}" aria-label="${esc(t)}">${s==="done"?"&#10003;":s==="missed"?"!":s==="na"?"&ndash;":""}</button>`}return h}
 function sheet(el,every,cols,head,m,big){
   const gs=pGroups().map(g=>({g,items:g.items.filter(i=>i.every===every)})).filter(x=>x.items.length);
   el.closest(".card").hidden=!gs.length;if(!gs.length)return;

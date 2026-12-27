@@ -48,6 +48,8 @@ with sync_playwright() as p:
     ok("rows", [pg.locator(f"#{t} tbody tr:not(.g)").count() for t in ("ptDay", "ptWeek", "ptMon")], [9, 18, 4])
     ok("states", [st("I01|2027-02-09|1"), st("I01|2027-02-10|1"), st("I04|2027-02-01|1"), st("I04|2027-01-01|1")], ["bx missed", "bx open", "bx open", "bx missed"])
     ok("future locked", pg.is_disabled('[data-k="I01|2027-02-11|1"]'), True)
+    fut = pg.locator('#ptWeek [data-k*="|2027-02-15|"]')
+    ok("future draw visible and locked", [fut.locator("xpath=self::*[contains(@class,'spare')]").count(), pg.locator('#ptWeek [data-k*="|2027-02-15|"]:not([disabled])').count()], [3, 0])
     msgs = []
     pg.on("dialog", lambda d: (msgs.append(d.message), d.accept()))
     pg.click('[data-k="I01|2027-02-10|1"]')
