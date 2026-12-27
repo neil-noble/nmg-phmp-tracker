@@ -88,8 +88,10 @@ with sync_playwright() as p:
     ok("year total Dec", pg.locator("#ptYear tbody tr").last.locator("td").nth(12).inner_text(), f"{12 * 31 + 18 * 4 + 4} planned")
     pg.click(".tabs >> text=Change history")
     ok("history is tracker only", pg.locator("#v-log table").count(), 1)
-    q = page(br, store("2027-02-09T21:00:00"))
-    ok("stale warning", q.inner_text("#pBad").startswith("PeopleTray has not been read for more than 12 hours"), True)
+    q = page(br, store("2027-02-09T19:00:00"))
+    ok("stale warning", q.inner_text("#pBad").startswith("PeopleTray has not been read for more than 16 hours"), True)
+    q = page(br, store("2027-02-09T17:00:00"), when=datetime(2027, 2, 10, 8, 30))
+    ok("no false warning overnight", q.is_visible("#pBad"), False)
     for w in (980, 390):
         q = page(br, store("2027-02-10T11:00:00"), w)
         print("width", w, "scroll width", q.evaluate("document.documentElement.scrollWidth"), "height", q.evaluate("document.documentElement.scrollHeight"))

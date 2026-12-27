@@ -449,9 +449,9 @@ function place(){ // PeopleTray records -> boxes: earliest first, done before no
     if(d.getFullYear()!==PL.year)continue;
     const doc=INS[docId(it,d)]=INS[docId(it,d)]||{slots:{}},k=n=>(it.every==="month"?"M":p2(d.getDate()))+"-"+n;
     for(let n=1;n<=it.n;n++)if(!doc.slots[k(n)]){doc.slots[k(n)]=r;break}}
-  const st=RECS.status,un=st&&(parse(st)||{}).unmatched||[],old=!st||Date.now()-new Date(st.at)>12*36e5;
-  $("#pSync").innerHTML=st?`Last updated from PeopleTray: <b>${new Date(st.at).toLocaleString("en-AU",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</b> (every 2 hours, 5 am to 9 pm).`:"";
-  const m=[];if(CAN&&old)m.push(st?"PeopleTray has not been read for more than 12 hours, so recent inspections may be missing.":"PeopleTray has not been read yet.");
+  const st=RECS.status,un=st&&(parse(st)||{}).unmatched||[],old=!st||Date.now()-new Date(st.at)>16*36e5;
+  $("#pSync").innerHTML=st?`Last updated from PeopleTray: <b>${new Date(st.at).toLocaleString("en-AU",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</b> (every 2 hours, 5 am to 5 pm).`:"";
+  const m=[];if(CAN&&old)m.push(st?"PeopleTray has not been read for more than 16 hours, so recent inspections may be missing.":"PeopleTray has not been read yet.");
   if(un.length)m.push(`${un.length} upload${un.length>1?"s":""} in PeopleTray could not be matched to an inspection: `+un.slice(0,5).map(u=>`${esc(fd(u.d))}, ${esc(u.by)} (${esc(u.what)})`).join("; ")+(un.length>5?"; and more":"")+".");
   $("#pBad").hidden=!m.length;$("#pBad").innerHTML=m.join("<br>")}
 const linesOf=gs=>gs.flatMap(g=>g.pool?[g]:g.items);
