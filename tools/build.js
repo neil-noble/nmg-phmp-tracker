@@ -18,7 +18,7 @@ app = app.replace('/*DATA*/null', JSON.stringify(DATA).replace(/</g, '\\u003c'))
 const fbBackend = `<script>
 (function(){
  var PW=window.__PHK||"";try{delete window.__PHK}catch(e){window.__PHK=undefined}
- var ready=Promise.resolve(false),root=null,aCb=null,lCb=null,iCb=null,jCb=null;
+ var ready=Promise.resolve(false),root=null,aCb=null,lCb=null,iCb=null;
  try{
   if(!window.firebase)throw new Error("Firebase SDK not loaded");
   firebase.initializeApp(${JSON.stringify(FB)});
@@ -29,30 +29,24 @@ const fbBackend = `<script>
    .then(function(){
      root.collection("actions").onSnapshot(function(q){var o={};q.forEach(function(d){o[d.id]=d.data()});aCb&&aCb(o)},function(e){console.warn("actions",e&&e.code)});
      root.collection("log").orderBy("at","desc").limit(200).onSnapshot(function(q){var a=[];q.forEach(function(d){a.push(d.data())});lCb&&lCb(a)},function(e){console.warn("log",e&&e.code)});
-     root.collection("inspections").onSnapshot(function(q){var o={};q.forEach(function(d){o[d.id]=d.data()});iCb&&iCb(o)},function(e){console.warn("inspections",e&&e.code)});
-     root.collection("insplog").orderBy("at","desc").limit(200).onSnapshot(function(q){var a=[];q.forEach(function(d){a.push(d.data())});jCb&&jCb(a)},function(e){console.warn("insplog",e&&e.code)});
+     root.collection("planner").onSnapshot(function(q){var o={};q.forEach(function(d){o[d.id]=d.data()});iCb&&iCb(o)},function(e){console.warn("planner",e&&e.code)});
      return true},function(e){console.warn("sign-in failed",e&&e.code);return false});
  }catch(e){console.warn("firebase unavailable",e)}
  window.MSMS_BACKEND={ready:ready,
   onActions:function(cb){aCb=cb},onLog:function(cb){lCb=cb},
   save:function(id,rec,entry){return ready.then(function(ok){if(!ok)throw new Error("not signed in");
     var b=root.firestore.batch();b.set(root.collection("actions").doc(id),rec);b.set(root.collection("log").doc(),entry);return b.commit()})},
-  onInsp:function(cb){iCb=cb},onInspLog:function(cb){jCb=cb},
-  saveInsp:function(id,key,slot,entry){return ready.then(function(ok){if(!ok)throw new Error("not signed in");
-    var s={};s[key]=slot||firebase.firestore.FieldValue.delete(); // merge: only this box changes, so two people can tick at once
-    var b=root.firestore.batch();b.set(root.collection("inspections").doc(id),{slots:s},{merge:true});b.set(root.collection("insplog").doc(),entry);return b.commit()})}};
+  onPlanner:function(cb){iCb=cb}};
 })();
 </script>`;
 
 const localBackend = `<script>
-(function(){var K="phmp-preview",aCb=null,lCb=null,iCb=null,jCb=null;
+(function(){var K="phmp-preview",aCb=null,lCb=null;
  function load(){try{return JSON.parse(localStorage.getItem(K))||{a:{},l:[]}}catch(e){return{a:{},l:[]}}}
  window.MSMS_BACKEND={ready:Promise.resolve(true),
   onActions:function(cb){aCb=cb;setTimeout(function(){cb(load().a)})},onLog:function(cb){lCb=cb;setTimeout(function(){cb(load().l)})},
   save:function(id,rec,entry){var s=load();s.a[id]=rec;s.l.unshift(entry);s.l=s.l.slice(0,200);localStorage.setItem(K,JSON.stringify(s));aCb&&aCb(s.a);lCb&&lCb(s.l);return Promise.resolve()},
-  onInsp:function(cb){iCb=cb;setTimeout(function(){cb(load().i||{})})},onInspLog:function(cb){jCb=cb;setTimeout(function(){cb(load().j||[])})},
-  saveInsp:function(id,key,slot,entry){var s=load();s.i=s.i||{};s.j=s.j||[];var d=s.i[id]=s.i[id]||{slots:{}};if(slot)d.slots[key]=slot;else delete d.slots[key];
-   s.j.unshift(entry);s.j=s.j.slice(0,200);localStorage.setItem(K,JSON.stringify(s));iCb&&iCb(s.i);jCb&&jCb(s.j);return Promise.resolve()}};
+  onPlanner:function(cb){setTimeout(function(){cb(JSON.parse(localStorage.getItem("phmp-planner")||"{}"))})}};
 })();
 </script>`;
 

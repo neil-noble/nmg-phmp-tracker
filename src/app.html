@@ -111,16 +111,16 @@ svg text{font-family:inherit;fill:var(--ink)}
 .pt td.tot{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;padding:3px 7px}
 .pt td.tot small{display:block;font-weight:400;color:var(--muted);font-size:11px}
 .pt td.full{background:#E3ECED}.pt td.part{background:var(--sand5)}.pt td.zero{background:var(--bad5)}
-.bx{display:inline-block;width:21px;height:21px;margin:1px;padding:0;border-radius:4px;border:1.5px solid var(--pgold);background:#fff;font-size:12px;font-weight:800;line-height:17px;text-align:center;vertical-align:middle;cursor:pointer}
+.bx{display:inline-block;width:21px;height:21px;margin:1px;padding:0;border-radius:4px;border:1.5px solid var(--pgold);background:#fff;font-size:12px;font-weight:800;line-height:17px;text-align:center;vertical-align:middle;cursor:default}
+button.bx{cursor:pointer}
+.note.bad{background:var(--bad5);border-color:var(--bad)}
 .bx.lg{width:27px;height:27px;line-height:23px;font-size:14px}
 .bx.done{background:var(--navy);border-color:var(--navy);color:#fff}
 .bx.missed{background:var(--bad5);border-color:var(--bad);color:var(--bad)}
 .bx.na{background:var(--grey5);border-color:#99999A;color:var(--muted)}
 .bx.later{background:var(--grey5);border-color:var(--grey);cursor:default}
-.bx:disabled{cursor:default}
 .bx.spare{border-style:dashed;border-color:#B9B9B1;background:#fff}
 .bx.nt{box-shadow:0 0 0 2px var(--pgold)}
-.ro .bx{pointer-events:none}
 .pl{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;align-items:center;margin:0 0 10px}
 .pl span{display:inline-flex;gap:5px;align-items:center}.pl .bx{cursor:default}
 #pop{position:absolute;z-index:20;width:300px;background:#fff;border:1px solid var(--navy);border-radius:6px;box-shadow:0 8px 24px rgba(8,48,69,.25);padding:12px 14px;font-size:13px}
@@ -215,18 +215,18 @@ svg text{font-family:inherit;fill:var(--ink)}
   </section>
 
   <section class="view" id="v-plan" hidden>
-    <div class="note">Click a box when the inspection is done: it saves straight away for everyone, with your name and the time. Click a ticked box to add a note, mark it not required, or clear it. Boxes open on the day, week or month they are for.</div>
+    <div class="note">Submit each inspection in <b>PeopleTray</b> and it shows as done here by itself. Nothing is ticked on this page. Click a done box to see who submitted it and open the record. <span id="pSync"></span></div>
+    <div class="note bad" id="pBad" hidden></div>
     <div class="filters">
       <div class="seg" role="group" aria-label="Planner view"><button id="pmM" aria-pressed="true">Month</button><button id="pmY" aria-pressed="false">Whole year</button></div>
       <label for="pMonth">Month</label><select id="pMonth"></select>
       <label for="pCo">Company</label><select id="pCo"><option value="">All companies</option></select>
-      <span class="msg" id="pMsg" role="status"></span>
       <div class="tools"><button class="btn" id="pCsv">Download as Excel (CSV)</button></div>
     </div>
     <div class="kpis" id="pKpis"></div>
     <div id="pMonthView">
       <div class="pl">
-        <span><i class="bx"></i>To do now</span><span><i class="bx done">&#10003;</i>Done</span><span><i class="bx missed">!</i>Missed (can still be ticked late)</span><span><i class="bx na">&ndash;</i>Not required</span><span><i class="bx later"></i>Not open yet</span><span><i class="bx spare"></i>Not drawn this week</span>
+        <span><i class="bx"></i>To do now</span><span><i class="bx done">&#10003;</i>Done</span><span><i class="bx missed">!</i>Missed (still counts if submitted late)</span><span><i class="bx na">&ndash;</i>Not required</span><span><i class="bx later"></i>Not open yet</span><span><i class="bx spare"></i>Not drawn this week</span>
       </div>
       <div class="card" id="cDay"><h2>Daily</h2><p class="hint">One box for each inspection required that day.</p><div class="pw"><table class="pt" id="ptDay"></table></div></div>
       <div class="card" id="cWeek"><h2>Weekly</h2><p class="hint">Weeks run Monday to Sunday. A week that crosses two months shows in both and is counted in the month it starts.</p><div class="pw"><table class="pt" id="ptWeek"></table></div></div>
@@ -238,21 +238,16 @@ svg text{font-family:inherit;fill:var(--ink)}
 
   <section class="view" id="v-log" hidden>
     <div class="card">
-      <h2>Action tracker changes</h2>
-      <p class="hint">Every saved change, newest first (last 200).</p>
+      <h2>Change history</h2>
+      <p class="hint">Every saved change to the action tracker, newest first (last 200).</p>
       <table class="tbl" id="logt"><thead><tr><th style="width:150px">When</th><th style="width:150px">Who</th><th style="width:60px">No.</th><th>Change</th></tr></thead><tbody></tbody></table>
-    </div>
-    <div class="card" style="margin-top:12px">
-      <h2>Safety planner changes</h2>
-      <p class="hint">Every box ticked, noted or cleared, newest first (last 200).</p>
-      <table class="tbl" id="ilogt"><thead><tr><th style="width:150px">When</th><th style="width:150px">Who</th><th>Change</th></tr></thead><tbody></tbody></table>
     </div>
   </section>
 </main>
 <div id="tip" role="tooltip"></div>
 <script>
 const DATA=/*DATA*/null;
-const B=window.MSMS_BACKEND; // {ready:Promise<bool>, onActions(cb), onLog(cb), save(id,rec,logEntry), onInsp(cb), onInspLog(cb), saveInsp(docId,slotKey,slot|null,logEntry)}
+const B=window.MSMS_BACKEND; // {ready:Promise<bool>, onActions(cb), onLog(cb), save(id,rec,logEntry), onPlanner(cb)}
 const ST=["Not started","In progress","Blocked","Complete"];
 const SC={"Not started":"not","In progress":"prog","Blocked":"block","Complete":"done"};
 const SCOL={"Not started":"#DBDBD3","In progress":"#B19045","Blocked":"#B23A32","Complete":"#083045"};
@@ -422,7 +417,7 @@ $("#csv").addEventListener("click",()=>{
 // ---------- safety planner ----------
 const PL=DATA.planner, PG=PL.groups, PI=PG.flatMap(g=>g.items.map(i=>Object.assign(i,{g})));
 const MON=[...Array(12)].map((_,m)=>new Date(PL.year,m,1).toLocaleDateString("en-AU",{month:"short"}));
-let INS={}, ILOG=[], pYear=false, popKey=null;
+let RECS={}, INS={}, pYear=false, popKey=null;
 const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n), p2=n=>String(n).padStart(2,"0");
 const docId=(it,d)=>it.id+"_"+d.getFullYear()+"-"+p2(d.getMonth()+1);
 const slotOf=(it,d,n)=>((INS[docId(it,d)]||{}).slots||{})[(it.every==="month"?"M":p2(d.getDate()))+"-"+n];
@@ -445,6 +440,20 @@ function tally(rows,ms){ // rows: items, or a pool group counted as one line
     if(x.pool){for(const d of starts("week",m)){const k=Math.min(x.pool,poolDone(x,d)),left=x.pool-k,t=today();c.done+=k;c[d>t?"later":addD(d,6)<t?"missed":"open"]+=left}}
     else for(const d of starts(x.every,m))for(let n=1;n<=x.n;n++)c[state(x,d,n)]++}
   return c}
+function place(){ // PeopleTray records -> boxes: earliest first, done before not required; anything over the target is left out
+  INS={};const parse=x=>{try{return JSON.parse(x.data)}catch(e){return null}};
+  const all=Object.entries(RECS).filter(([k])=>k!=="status").flatMap(([,v])=>parse(v)||[]);
+  all.sort((a,b)=>(a.s==="na")-(b.s==="na")||a.d.localeCompare(b.d)||String(a.at).localeCompare(String(b.at)));
+  for(const r of all){const it=PI.find(i=>i.id===r.i);if(!it)continue;let d=pd(r.d);
+    d=it.every==="week"?addD(d,-((d.getDay()+6)%7)):it.every==="month"?new Date(d.getFullYear(),d.getMonth(),1):d;
+    if(d.getFullYear()!==PL.year)continue;
+    const doc=INS[docId(it,d)]=INS[docId(it,d)]||{slots:{}},k=n=>(it.every==="month"?"M":p2(d.getDate()))+"-"+n;
+    for(let n=1;n<=it.n;n++)if(!doc.slots[k(n)]){doc.slots[k(n)]=r;break}}
+  const st=RECS.status,un=st&&(parse(st)||{}).unmatched||[],old=!st||Date.now()-new Date(st.at)>12*36e5;
+  $("#pSync").innerHTML=st?`Last updated from PeopleTray: <b>${new Date(st.at).toLocaleString("en-AU",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</b> (every 2 hours, 5 am to 9 pm).`:"";
+  const m=[];if(CAN&&old)m.push(st?"PeopleTray has not been read for more than 12 hours, so recent inspections may be missing.":"PeopleTray has not been read yet.");
+  if(un.length)m.push(`${un.length} upload${un.length>1?"s":""} in PeopleTray could not be matched to an inspection: `+un.slice(0,5).map(u=>`${esc(fd(u.d))}, ${esc(u.by)} (${esc(u.what)})`).join("; ")+(un.length>5?"; and more":"")+".");
+  $("#pBad").hidden=!m.length;$("#pBad").innerHTML=m.join("<br>")}
 const linesOf=gs=>gs.flatMap(g=>g.pool?[g]:g.items);
 const pGroups=()=>{const c=$("#pCo").value;return PG.filter(g=>!c||g.company===c)};
 const rate=c=>c.done+c.missed?Math.floor(100*c.done/(c.done+c.missed)):null;
@@ -455,7 +464,8 @@ const when=(it,d)=>it.every==="day"?fd(iso(d)):it.every==="week"?"week of "+fd(i
 const LBL={done:"done",missed:"missed",open:"to do now",na:"not required",later:"not open yet",spare:"not drawn this week"};
 function boxes(it,d,big){let h="";for(let n=1;n<=it.n;n++){const s=state(it,d,n),r=slotOf(it,d,n);
   const t=`${it.title}, ${when(it,d)}${it.n>1?`, ${n} of ${it.n}`:""}: ${LBL[s]}${r?` by ${r.by}, ${new Date(r.at).toLocaleString("en-AU",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}${r.note?`. ${r.note}`:""}`:""}`;
-  h+=`<button class="bx ${s}${big?" lg":""}${r&&r.note?" nt":""}" data-k="${it.id}|${iso(d)}|${n}"${!r&&d>today()?" disabled":""} title="${esc(t)}" aria-label="${esc(t)}">${s==="done"?"&#10003;":s==="missed"?"!":s==="na"?"&ndash;":""}</button>`}return h}
+  const mark=s==="done"?"&#10003;":s==="missed"?"!":s==="na"?"&ndash;":"",c=`class="bx ${s}${big?" lg":""}${r&&r.note?" nt":""}" data-k="${it.id}|${iso(d)}|${n}" title="${esc(t)}" aria-label="${esc(t)}"`;
+  h+=r?`<button ${c}>${mark}</button>`:`<span role="img" ${c}>${mark}</span>`}return h}
 function sheet(el,every,cols,head,m,big){
   const gs=pGroups().map(g=>({g,items:g.items.filter(i=>i.every===every)})).filter(x=>x.items.length);
   el.closest(".card").hidden=!gs.length;if(!gs.length)return;
@@ -473,8 +483,8 @@ function renderPlan(){
   const lines=linesOf(pGroups()),all=[...Array(12).keys()],c=tally(lines,pYear?all:[m]),r=rate(c),per=pYear?String(PL.year):MON[m]+" "+PL.year;
   const k=(l,v,s,col,cls)=>`<div class="kpi ${cls||""}" style="--k:${col}"><div class="l">${l}</div><div class="v">${v}</div>${cls?`<div class="meter"><i style="width:${r||0}%"></i></div>`:""}<div class="s">${s}</div></div>`;
   $("#pKpis").innerHTML=k("Inspections completed, "+per,r===null?"&ndash;":r+"%",r===null?`${c.later+c.open} planned, none due yet`:`${c.done} of ${c.done+c.missed} due so far`,"var(--navy)","hero")
-    +k("Done",c.done,"ticked by the team","var(--navy)")+k("To do now",c.open,"open today, this week or this month","var(--pgold)")
-    +k("Missed",c.missed,"time passed, not ticked","var(--bad)")+k("Not required",c.na,"left out of the percentage","#B9B9B1");
+    +k("Done",c.done,"submitted in PeopleTray","var(--navy)")+k("To do now",c.open,"open today, this week or this month","var(--pgold)")
+    +k("Missed",c.missed,"time passed, not in PeopleTray","var(--bad)")+k("Not required",c.na,"left out of the percentage","#B9B9B1");
   if(pYear){
     let h=`<thead><tr><th class="n">Inspection</th>${MON.map(x=>`<th>${x}</th>`).join("")}<th>Year</th></tr></thead><tbody>`;
     const cell=(c,b)=>{const r=rate(c);return r===null?`<td class="tot"><small>${c.later+c.open} planned</small></td>`:`<td class="tot ${b?"":r===100?"full":r===0?"zero":"part"}">${r}%<small>${c.done} of ${c.done+c.missed}</small></td>`};
@@ -493,47 +503,32 @@ function renderPlan(){
 }
 function toToday(){const th=$("#ptDay th.now"),w=$("#ptDay").parentElement;if(th&&w.scrollWidth>w.clientWidth)w.scrollLeft=th.offsetLeft-w.clientWidth*.7}
 const parseK=k=>{const[id,d,n]=k.split("|");return{it:PI.find(i=>i.id===id),d:pd(d),n:+n}};
-async function savePlan(key,val,what){
-  const who=me.value.trim();if(!who){alert("Enter your name at the top of the page before saving.");me.focus();return false}
-  const{it,d,n}=parseK(key),at=new Date().toISOString(),by=who.slice(0,40),show=h=>$("#pMsg").innerHTML=h;
-  const slot=val&&{s:val.s,by:val.by||by,at:val.at||at,note:(val.note||"").slice(0,300)};
-  show(`<span class="saved">Saving&hellip;</span>`);
-  try{await B.saveInsp(docId(it,d),(it.every==="month"?"M":p2(d.getDate()))+"-"+n,slot||null,{id:it.id,by,at,what:`${what}: ${it.title}, ${when(it,d)}${it.n>1?` (${n} of ${it.n})`:""}`.slice(0,200)});show(`<span class="saved">Saved</span>`);return true}
-  catch(e){show(`<span class="err">Not saved. Reload and enter the password again.</span>`);console.warn(e);return false}}
 function closePop(){const k=popKey;popKey=null;$("#pop").hidden=true;if(k){const b=document.querySelector(`#v-plan [data-k="${k}"]`);if(b)b.focus({preventScroll:true})}}
 function openPop(btn){
   const{it,d,n}=parseK(btn.dataset.k),r=slotOf(it,d,n);if(!r)return;popKey=btn.dataset.k;
-  const p=$("#pop");p.innerHTML=`<b>${esc(it.title)}</b><br>${esc(when(it,d))}${it.n>1?`, ${n} of ${it.n}`:""}<br><span class="hint">${r.s==="na"?"Not required":"Done"}, ticked by ${esc(r.by)}, ${new Date(r.at).toLocaleString("en-AU",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"})}</span>
-   <label for="popN" style="display:block;margin-top:8px;font-weight:600">Note</label><textarea id="popN" maxlength="300" placeholder="PeopleTray number, what was found, or why it was not required">${esc(r.note)}</textarea><div class="err" id="popE"></div>
-   <div class="r"><button class="btn p" data-a="note">Save note</button>${it.g.pool?"":r.s==="na"?`<button class="btn" data-a="done">Mark done</button>`:`<button class="btn" data-a="na">Not required</button>`}<button class="btn" data-a="clear">Clear</button><button class="btn" data-a="x">Close</button></div>`;
+  const p=$("#pop"),link=/^\/reports\//.test(r.url||"")?"https://au.peopletray.com"+r.url:"";
+  p.innerHTML=`<b>${esc(it.title)}</b><br>${esc(when(it,d))}${it.n>1?`, ${n} of ${it.n}`:""}<br><br>${r.s==="na"?"Not required":"Done"} on ${esc(fd(r.d))}<br>Submitted by ${esc(r.by)}${r.at?`, ${new Date(r.at).toLocaleString("en-AU",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"})}`:""}${r.note?`<br>Note: ${esc(r.note)}`:""}<br><span class="hint">PeopleTray record ${esc(r.pt)}</span>
+   <div class="r" style="margin-top:10px">${link?`<a class="btn p" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(link)}">Open in PeopleTray</a>`:""}<button class="btn" data-a="x">Close</button></div>`;
   p.hidden=false;const b=btn.getBoundingClientRect(),o=p.offsetParent?p.offsetParent.getBoundingClientRect():{left:0,top:0};
-  p.style.left=Math.max(8,Math.min(b.left,document.documentElement.clientWidth-p.offsetWidth-8))-o.left+"px";p.style.top=b.bottom+6-o.top+"px";$("#popN").focus({preventScroll:true})}
-$("#v-plan").addEventListener("click",async e=>{
-  const b=e.target.closest("button[data-k]"),a=e.target.closest("#pop [data-a]");
-  if(b){if(!$("#pop").hidden)closePop();const{it,d,n}=parseK(b.dataset.k);if(slotOf(it,d,n))openPop(b);else savePlan(b.dataset.k,{s:"done"},"Done");return}
-  if(!a){if(!e.target.closest("#pop"))closePop();return}
-  const act=a.dataset.a,key=popKey;if(act==="x")return closePop();
-  const{it,d,n}=parseK(key),r=slotOf(it,d,n)||{},note=$("#popN").value.trim();
-  if(act==="na"&&!note){$("#popE").textContent="Write why it was not required.";$("#popN").focus();return}
-  const ok=await(act==="note"?savePlan(key,{s:r.s||"done",by:r.by,at:r.at,note},"Note"):act==="clear"?savePlan(key,null,"Cleared"):savePlan(key,{s:act,note},act==="na"?"Not required":"Done"));
-  if(ok&&popKey===key)closePop();
-});
+  p.style.left=Math.max(8,Math.min(b.left,document.documentElement.clientWidth-p.offsetWidth-8))-o.left+"px";p.style.top=b.bottom+6-o.top+"px";p.querySelector("[data-a]").focus({preventScroll:true})}
+$("#v-plan").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-k]");if(b){closePop();openPop(b);return}
+  if(e.target.closest("#pop [data-a]")||!e.target.closest("#pop"))closePop()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#pop").hidden)closePop()});
 ["#pMonth","#pCo"].forEach(s=>$(s).addEventListener("change",()=>{closePop();renderPlan();toToday()}));
 $("#pmM").addEventListener("click",()=>{pYear=false;renderPlan();toToday()});$("#pmY").addEventListener("click",()=>{pYear=true;renderPlan()});
 $("#pCsv").addEventListener("click",()=>{ // every box opened so far this year, plus any ticked
   const q=v=>{v=String(v==null?"":v);return'"'+(/^[=+\-@]/.test(v)?"'"+v:v).replace(/"/g,'""')+'"'};
-  const rows=[["Company","Group","Document No.","Inspection","Frequency","Period","From","To","Number","Status","Ticked by","Ticked at","Note"]];
+  const rows=[["Company","Group","Document No.","Inspection","Frequency","Period","From","To","Number","Status","Submitted by","Submitted at","Note","PeopleTray record"]];
   for(const g of pGroups())for(const it of g.items)for(let m=0;m<12;m++)for(const d of starts(it.every,m))for(let n=1;n<=it.n;n++){
     const s=state(it,d,n);if(s==="later"||s==="spare")continue;const r=slotOf(it,d,n)||{};
-    rows.push([g.company,g.name,it.doc,it.title,it.freq,it.every,iso(d),iso(endOf(it,d)),it.n>1?n+" of "+it.n:"",{done:"Done",missed:"Missed",open:"To do now",na:"Not required"}[s],r.by,r.at?new Date(r.at).toLocaleString("en-AU"):"",r.note])}
+    rows.push([g.company,g.name,it.doc,it.title,it.freq,it.every,iso(d),iso(endOf(it,d)),it.n>1?n+" of "+it.n:"",{done:"Done",missed:"Missed",open:"To do now",na:"Not required"}[s],r.by,r.at?new Date(r.at).toLocaleString("en-AU"):"",r.note,r.pt])}
   const l=document.createElement("a");l.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"}));
   l.download="NMG_Safety_Planner_"+iso(today())+".csv";document.body.appendChild(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove()},3000);
 });
 
 // ---------- log ----------
 function renderLog(){
-  $("#ilogt tbody").innerHTML=ILOG.length?ILOG.map(l=>`<tr><td>${new Date(l.at).toLocaleString("en-AU",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</td><td>${esc(l.by)}</td><td>${esc(l.what)}</td></tr>`).join(""):`<tr><td colspan="3" class="empty">No inspections ticked yet.</td></tr>`;
   $("#logt tbody").innerHTML=LOG.length?LOG.map(l=>`<tr><td>${new Date(l.at).toLocaleString("en-AU",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</td><td>${esc(l.by)}</td><td><b>${esc(l.id)}</b></td><td>${esc(l.what)}</td></tr>`).join(""):`<tr><td colspan="4" class="empty">No changes saved yet.</td></tr>`;
 }
 
@@ -550,10 +545,9 @@ function render(){
 const typing=()=>{const a=document.activeElement;return view==="track"&&a&&a.closest&&a.closest("#tbl")&&a.tagName==="TEXTAREA"};
 B.onActions(recs=>{REC=recs;if(typing()){PENDING=true;return}render()});
 document.addEventListener("focusout",()=>setTimeout(()=>{if(PENDING&&!typing()){PENDING=false;render()}},0));
-B.onInsp(o=>{INS=o;if(view==="plan")renderPlan()});
-B.onInspLog(l=>{ILOG=l;if(view==="log")renderLog()});
+B.onPlanner(o=>{RECS=o;place();if(view==="plan")renderPlan()});
 B.onLog(l=>{LOG=l;if(view==="log")renderLog()});
-B.ready.then(ok=>{CAN=ok;const c=$("#conn");c.textContent=ok?"Live: changes save for everyone":"Read only: not connected";c.classList.toggle("off",!ok);render()});
+B.ready.then(ok=>{CAN=ok;place();const c=$("#conn");c.textContent=ok?"Live: changes save for everyone":"Read only: not connected";c.classList.toggle("off",!ok);render()});
 render();
 </script>
 </body></html>
