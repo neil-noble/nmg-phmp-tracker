@@ -1,4 +1,4 @@
-"""Local check of the read-only Safety planner tab (private/preview.html), clock at Wed 10 Feb 2027, fed with sample PeopleTray records.
+"""Local check of the read-only Safety Planner page (private/planner_preview.html), clock at Wed 10 Feb 2027, fed with sample PeopleTray records.
 Usage: python -I tools/planner_check.py <outdir>"""
 import csv
 import json
@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 OUT = Path(sys.argv[1])
 OUT.mkdir(parents=True, exist_ok=True)
-URL = (ROOT / "private" / "preview.html").as_uri()
+URL = (ROOT / "private" / "planner_preview.html").as_uri()
 sys.stdout.reconfigure(encoding="utf-8")
 errors, bad = [], 0
 draw = next(g for g in json.loads((ROOT / "private/inspections.json").read_text(encoding="utf-8"))["groups"] if g.get("pool"))["draw"]["2027-02-01"]
@@ -49,7 +49,6 @@ def page(br, data, w=1280, when=datetime(2027, 2, 10, 12)):
     if data:
         pg.add_init_script(f"localStorage.setItem('phmp-planner',{json.dumps(data)})")
     pg.goto(URL)
-    pg.click(".tabs >> text=Safety planner")
     pg.wait_for_timeout(150)
     return pg
 
@@ -86,8 +85,8 @@ with sync_playwright() as p:
     ok("Jan record on week of 25 Jan", st("I15|2027-01-25|1"), "bx done")
     pg.click("#pmY")
     ok("year total Dec", pg.locator("#ptYear tbody tr").last.locator("td").nth(12).inner_text(), f"{12 * 31 + 18 * 4 + 4} planned")
-    pg.click(".tabs >> text=Change history")
-    ok("history is tracker only", pg.locator("#v-log table").count(), 1)
+    trk = (ROOT / "private" / "preview.html").read_text(encoding="utf-8")
+    ok("planner is gone from the tracker", ["planner" in trk.lower(), "OZL-" in trk], [False, False])
     q = page(br, store("2027-02-09T19:00:00"))
     ok("stale warning", q.inner_text("#pBad").startswith("PeopleTray has not been read for more than 16 hours"), True)
     q = page(br, store("2027-02-09T17:00:00"), when=datetime(2027, 2, 10, 8, 30))
