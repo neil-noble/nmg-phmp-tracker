@@ -70,7 +70,7 @@ button.bx{cursor:pointer}
 .bx.missed{background:var(--bad5);border-color:var(--bad);color:var(--bad)}
 .bx.na{background:var(--grey5);border-color:#99999A;color:var(--muted)}
 .bx.later{background:var(--grey5);border-color:var(--grey);cursor:default}
-.bx.spare{border-style:dashed;border-color:#B9B9B1;background:#fff}
+.bx.check{border-style:dashed;border-color:var(--gold);background:var(--sand5);color:var(--gold)}
 .bx.nt{box-shadow:0 0 0 2px var(--pgold)}
 .pl{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;align-items:center;margin:0 0 10px}
 .pl span{display:inline-flex;gap:5px;align-items:center}.pl .bx{cursor:default}
@@ -104,13 +104,13 @@ button.bx{cursor:pointer}
   <div class="kpis" id="pKpis"></div>
   <div id="pMonthView">
     <div class="pl">
-      <span><i class="bx"></i>To do now</span><span><i class="bx done">&#10003;</i>Done</span><span><i class="bx missed">!</i>Missed (still counts if submitted late)</span><span><i class="bx na">&ndash;</i>Not required</span><span><i class="bx later"></i>Not open yet</span><span><i class="bx spare"></i>Not drawn this week</span>
+      <span><i class="bx"></i>To do now</span><span><i class="bx done">&#10003;</i>Done</span><span><i class="bx missed">!</i>Missed (still counts if submitted late)</span><span><i class="bx na">&ndash;</i>Not required</span><span><i class="bx later"></i>Not open yet</span><span><i class="bx check">?</i>CCV not submitted: confirm the task was not done that month</span>
     </div>
     <div class="card" id="cDay"><h2>Daily</h2><p class="hint">One box for each inspection required that day.</p><div class="pw"><table class="pt" id="ptDay"></table></div></div>
     <div class="card" id="cWeek"><h2>Weekly</h2><p class="hint">Weeks run Monday to Sunday. A week that crosses two months shows in both and is counted in the month it starts.</p><div class="pw"><table class="pt" id="ptWeek"></table></div></div>
-    <div class="card" id="cMon"><h2>Monthly</h2><p class="hint">Once each month, any day in the month.</p><div class="pw"><table class="pt" id="ptMon"></table></div></div>
+    <div class="card" id="cMon"><h2>Monthly</h2><p class="hint">Once each month, any day in the month. A CCV is only needed if its task is done that month.</p><div class="pw"><table class="pt" id="ptMon"></table></div></div>
   </div>
-  <div class="card" id="cYear" hidden><h2>Whole year</h2><p class="hint">Share of inspections done out of those whose time has passed. Months still to come show the number planned. Not-required boxes are left out.</p><div class="pw"><table class="pt" id="ptYear"></table></div></div>
+  <div class="card" id="cYear" hidden><h2>Whole year</h2><p class="hint">Share of inspections done out of those whose time has passed. Months still to come show the number planned. Not-required boxes, and CCVs still to be confirmed, are left out.</p><div class="pw"><table class="pt" id="ptYear"></table></div></div>
   <div id="pop" role="dialog" aria-label="Inspection details" hidden></div>
 </main>
 <script>
@@ -131,23 +131,18 @@ const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n), p2=n=>St
 const docId=(it,d)=>it.id+"_"+d.getFullYear()+"-"+p2(d.getMonth()+1);
 const slotOf=(it,d,n)=>((INS[docId(it,d)]||{}).slots||{})[(it.every==="month"?"M":p2(d.getDate()))+"-"+n];
 const endOf=(it,d)=>it.every==="day"?d:it.every==="week"?addD(d,6):new Date(d.getFullYear(),d.getMonth()+1,0);
-const drawn=(it,d)=>!it.g.pool||(it.g.draw[iso(d)]||[]).includes(it.id);
 function starts(every,m){ // period start dates counted in month m
   const o=[];if(every==="month")return[new Date(PL.year,m,1)];
   for(let d=new Date(PL.year,m,1);d.getMonth()===m;d=addD(d,1))if(every==="day"||d.getDay()===1)o.push(d);return o}
 function weeksShown(m){const w=starts("week",m),first=new Date(PL.year,m,1);
   if(first.getDay()!==1){const p=addD(first,-((first.getDay()+6)%7));if(p.getFullYear()===PL.year)w.unshift(p)}return w}
 function state(it,d,n){const r=slotOf(it,d,n);if(r)return r.s==="na"?"na":"done";const t=today();
-  if(!drawn(it,d))return"spare";
   if(d>t)return"later";
-  if(endOf(it,d)<t)return it.g.pool&&poolDone(it.g,d)>=it.g.pool?"spare":"missed";
+  if(endOf(it,d)<t)return it.ifDone?"check":"missed"; // a CCV with no record may simply not have been needed
   return"open"}
-const poolDone=(g,d)=>g.items.filter(i=>(slotOf(i,d,1)||{}).s==="done").length;
-function tally(rows,ms){ // rows: items, or a pool group counted as one line
-  const c={done:0,missed:0,open:0,na:0,later:0};
-  for(const x of rows)for(const m of ms){
-    if(x.pool){for(const d of starts("week",m)){const k=Math.min(x.pool,poolDone(x,d)),left=x.pool-k,t=today();c.done+=k;c[d>t?"later":addD(d,6)<t?"missed":"open"]+=left}}
-    else for(const d of starts(x.every,m))for(let n=1;n<=x.n;n++)c[state(x,d,n)]++}
+function tally(rows,ms){
+  const c={done:0,missed:0,open:0,na:0,later:0,check:0};
+  for(const x of rows)for(const m of ms)for(const d of starts(x.every,m))for(let n=1;n<=x.n;n++)c[state(x,d,n)]++;
   return c}
 function place(){ // PeopleTray records -> boxes: earliest first, done before not required; anything over the target is left out
   INS={};const parse=x=>{try{return JSON.parse(x.data)}catch(e){return null}};
@@ -163,17 +158,17 @@ function place(){ // PeopleTray records -> boxes: earliest first, done before no
   const m=[];if(CAN&&old)m.push(st?"PeopleTray has not been read for more than 16 hours, so recent inspections may be missing.":"PeopleTray has not been read yet.");
   if(un.length)m.push(`${un.length} upload${un.length>1?"s":""} in PeopleTray could not be matched to an inspection: `+un.slice(0,5).map(u=>`${esc(fd(u.d))}, ${esc(u.by)} (${esc(u.what)})`).join("; ")+(un.length>5?"; and more":"")+".");
   $("#pBad").hidden=!m.length;$("#pBad").innerHTML=m.join("<br>")}
-const linesOf=gs=>gs.flatMap(g=>g.pool?[g]:g.items);
+const linesOf=gs=>gs.flatMap(g=>g.items);
 const pGroups=()=>{const c=$("#pCo").value;return PG.filter(g=>!c||g.company===c)};
 const rate=c=>c.done+c.missed?Math.floor(100*c.done/(c.done+c.missed)):null;
 for(const c of[...new Set(PG.map(g=>g.company))])$("#pCo").insertAdjacentHTML("beforeend",`<option>${esc(c)}</option>`);
 MON.forEach((m,i)=>$("#pMonth").insertAdjacentHTML("beforeend",`<option value="${i}">${m} ${PL.year}</option>`));
 {const t=today();$("#pMonth").value=t.getFullYear()<PL.year?0:t.getFullYear()>PL.year?11:t.getMonth()}
 const when=(it,d)=>it.every==="day"?fd(iso(d)):it.every==="week"?"week of "+fd(iso(d)):MON[d.getMonth()]+" "+d.getFullYear();
-const LBL={done:"done",missed:"missed",open:"to do now",na:"not required",later:"not open yet",spare:"not drawn this week"};
+const LBL={done:"done",missed:"missed",open:"to do now",na:"not required",later:"not open yet",check:"not submitted, confirm the task was not done that month"};
 function boxes(it,d,big){let h="";for(let n=1;n<=it.n;n++){const s=state(it,d,n),r=slotOf(it,d,n);
   const t=`${it.title}, ${when(it,d)}${it.n>1?`, ${n} of ${it.n}`:""}: ${LBL[s]}${r?` by ${r.by}, ${new Date(r.at).toLocaleString("en-AU",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}${r.note?`. ${r.note}`:""}`:""}`;
-  const mark=s==="done"?"&#10003;":s==="missed"?"!":s==="na"?"&ndash;":"",c=`class="bx ${s}${big?" lg":""}${r&&r.note?" nt":""}" data-k="${it.id}|${iso(d)}|${n}" title="${esc(t)}" aria-label="${esc(t)}"`;
+  const mark=s==="done"?"&#10003;":s==="missed"?"!":s==="na"?"&ndash;":s==="check"?"?":"",c=`class="bx ${s}${big?" lg":""}${r&&r.note?" nt":""}" data-k="${it.id}|${iso(d)}|${n}" title="${esc(t)}" aria-label="${esc(t)}"`;
   h+=r?`<button ${c}>${mark}</button>`:`<span role="img" ${c}>${mark}</span>`}return h}
 function sheet(el,every,cols,head,m,big){
   const gs=pGroups().map(g=>({g,items:g.items.filter(i=>i.every===every)})).filter(x=>x.items.length);
@@ -181,9 +176,8 @@ function sheet(el,every,cols,head,m,big){
   let h=`<thead><tr><th class="n">Inspection</th>${cols.map(head).join("")}<th>Done</th></tr></thead><tbody>`;
   const tot=(rows)=>{const ms=every==="month"?[...Array(12).keys()]:[m],c=tally(rows,ms),r=rate(c);return`<td class="tot">${c.done}<small>${r===null?"&nbsp;":r+"%"}</small></td>`};
   for(const{g,items}of gs){
-    h+=`<tr class="g"><td colspan="${cols.length+2}"><span>${esc(g.company)}: ${esc(g.name)}${g.pool?` &middot; ${g.pool} each week, drawn at random from the ${g.items.length}. Another can be done in place of a drawn one.`:""}</span></td></tr>`;
-    for(const it of items)h+=`<tr><td class="n">${esc(it.title)}<small>${it.doc?esc(it.doc)+" &middot; ":""}${esc(it.freq)}</small></td>${cols.map(d=>`<td class="${every==="day"&&d.getDay()%6===0?"we":""}">${boxes(it,d,big)}</td>`).join("")}${g.pool?`<td class="tot">${starts("week",m).filter(d=>(slotOf(it,d,1)||{}).s==="done").length}</td>`:tot([it])}</tr>`;
-    if(g.pool)h+=`<tr><td class="n">Total done, target ${g.pool} a week</td>${cols.map(d=>`<td class="tot">${poolDone(g,d)} of ${g.pool}</td>`).join("")}${tot([g])}</tr>`}
+    h+=`<tr class="g"><td colspan="${cols.length+2}"><span>${esc(g.company)}: ${esc(g.name)}</span></td></tr>`;
+    for(const it of items)h+=`<tr><td class="n">${esc(it.title)}<small>${it.doc?esc(it.doc)+" &middot; ":""}${esc(it.freq)}</small></td>${cols.map(d=>`<td class="${every==="day"&&d.getDay()%6===0?"we":""}">${boxes(it,d,big)}</td>`).join("")}${tot([it])}</tr>`;}
   el.innerHTML=h+"</tbody>"}
 function renderPlan(){
   const m=+$("#pMonth").value,t=today(),fk=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.k;
@@ -191,14 +185,14 @@ function renderPlan(){
   $("#pmM").setAttribute("aria-pressed",!pYear);$("#pmY").setAttribute("aria-pressed",pYear);
   const lines=linesOf(pGroups()),all=[...Array(12).keys()],c=tally(lines,pYear?all:[m]),r=rate(c),per=pYear?String(PL.year):MON[m]+" "+PL.year;
   const k=(l,v,s,col,cls)=>`<div class="kpi ${cls||""}" style="--k:${col}"><div class="l">${l}</div><div class="v">${v}</div>${cls?`<div class="meter"><i style="width:${r||0}%"></i></div>`:""}<div class="s">${s}</div></div>`;
-  $("#pKpis").innerHTML=k("Inspections completed, "+per,r===null?"&ndash;":r+"%",r===null?`${c.later+c.open} planned, none due yet`:`${c.done} of ${c.done+c.missed} due so far`,"var(--navy)","hero")
+  $("#pKpis").innerHTML=k("Inspections completed, "+per,r===null?"&ndash;":r+"%",r===null?(c.check?`${c.check} CCVs to confirm`:`${c.later+c.open} planned, none due yet`):`${c.done} of ${c.done+c.missed} due so far`,"var(--navy)","hero")
     +k("Done",c.done,"submitted in PeopleTray","var(--navy)")+k("To do now",c.open,"open today, this week or this month","var(--pgold)")
-    +k("Missed",c.missed,"time passed, not in PeopleTray","var(--bad)")+k("Not required",c.na,"left out of the percentage","#B9B9B1");
+    +k("Missed",c.missed,c.check?`plus ${c.check} CCV${c.check>1?"s":""} to confirm`:"time passed, not in PeopleTray","var(--bad)")+k("Not required",c.na,"left out of the percentage","#B9B9B1");
   if(pYear){
     let h=`<thead><tr><th class="n">Inspection</th>${MON.map(x=>`<th>${x}</th>`).join("")}<th>Year</th></tr></thead><tbody>`;
-    const cell=(c,b)=>{const r=rate(c);return r===null?`<td class="tot"><small>${c.later+c.open} planned</small></td>`:`<td class="tot ${b?"":r===100?"full":r===0?"zero":"part"}">${r}%<small>${c.done} of ${c.done+c.missed}</small></td>`};
+    const cell=(c,b)=>{const r=rate(c);return r===null?`<td class="tot"><small>${c.check?c.check+" to confirm":c.later+c.open+" planned"}</small></td>`:`<td class="tot ${b?"":r===100?"full":r===0?"zero":"part"}">${r}%<small>${c.done} of ${c.done+c.missed}</small></td>`};
     for(const g of pGroups()){h+=`<tr class="g"><td colspan="14"><span>${esc(g.company)}: ${esc(g.name)}</span></td></tr>`;
-      for(const x of linesOf([g]))h+=`<tr><td class="n">${x.pool?`${x.pool} of the ${x.items.length} CCVs<small>${x.pool} per week</small>`:`${esc(x.title)}<small>${x.doc?esc(x.doc)+" &middot; ":""}${esc(x.freq)}</small>`}</td>${all.map(m=>cell(tally([x],[m]))).join("")}${cell(tally([x],all),1)}</tr>`}
+      for(const x of linesOf([g]))h+=`<tr><td class="n">${esc(x.title)}<small>${x.doc?esc(x.doc)+" &middot; ":""}${esc(x.freq)}</small></td>${all.map(m=>cell(tally([x],[m]))).join("")}${cell(tally([x],all),1)}</tr>`}
     h+=`<tr class="g"><td colspan="14"><span>All shown</span></td></tr><tr><td class="n">Total</td>${all.map(m=>cell(tally(lines,[m]))).join("")}${cell(tally(lines,all),1)}</tr>`;
     $("#ptYear").innerHTML=h+"</tbody>";
   }else{
@@ -229,8 +223,8 @@ $("#pCsv").addEventListener("click",()=>{ // every box opened so far this year, 
   const q=v=>{v=String(v==null?"":v);return'"'+(/^[=+\-@]/.test(v)?"'"+v:v).replace(/"/g,'""')+'"'};
   const rows=[["Company","Group","Document No.","Inspection","Frequency","Period","From","To","Number","Status","Submitted by","Submitted at","Note","PeopleTray record"]];
   for(const g of pGroups())for(const it of g.items)for(let m=0;m<12;m++)for(const d of starts(it.every,m))for(let n=1;n<=it.n;n++){
-    const s=state(it,d,n);if(s==="later"||s==="spare")continue;const r=slotOf(it,d,n)||{};
-    rows.push([g.company,g.name,it.doc,it.title,it.freq,it.every,iso(d),iso(endOf(it,d)),it.n>1?n+" of "+it.n:"",{done:"Done",missed:"Missed",open:"To do now",na:"Not required"}[s],r.by,r.at?new Date(r.at).toLocaleString("en-AU"):"",r.note,r.pt])}
+    const s=state(it,d,n);if(s==="later")continue;const r=slotOf(it,d,n)||{};
+    rows.push([g.company,g.name,it.doc,it.title,it.freq,it.every,iso(d),iso(endOf(it,d)),it.n>1?n+" of "+it.n:"",{done:"Done",missed:"Missed",open:"To do now",na:"Not required",check:"CCV not submitted, confirm task not done"}[s],r.by,r.at?new Date(r.at).toLocaleString("en-AU"):"",r.note,r.pt])}
   const l=document.createElement("a");l.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"}));
   l.download="NMG_Safety_Planner_"+iso(today())+".csv";document.body.appendChild(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove()},3000);
 });

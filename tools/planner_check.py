@@ -14,8 +14,6 @@ OUT.mkdir(parents=True, exist_ok=True)
 URL = (ROOT / "private" / "planner_preview.html").as_uri()
 sys.stdout.reconfigure(encoding="utf-8")
 errors, bad = [], 0
-draw = next(g for g in json.loads((ROOT / "private/inspections.json").read_text(encoding="utf-8"))["groups"] if g.get("pool"))["draw"]["2027-02-01"]
-spare = [f"I{i:02d}" for i in range(6, 14) if f"I{i:02d}" not in draw]
 
 
 def rec(i, d, s="done", note="", n=[0]):
@@ -24,8 +22,9 @@ def rec(i, d, s="done", note="", n=[0]):
 
 
 FEB = [rec("I01", "2027-02-10"), rec("I01", "2027-02-09", "na", "No blasting"), rec("I02", "2027-02-10"), rec("I02", "2027-02-10"), rec("I02", "2027-02-10"),
-       rec("I14", "2027-02-04"), rec("I14", "2027-02-07"), rec("I19", "2027-02-03"), rec("I04", "2027-02-08"), rec("I99", "2027-02-01")] + [rec(i, "2027-02-02") for i in draw[:4] + spare[:1]]
-JAN = [rec("I15", "2027-01-31")]
+       rec("I14", "2027-02-04"), rec("I14", "2027-02-07"), rec("I19", "2027-02-03"), rec("I04", "2027-02-08"), rec("I99", "2027-02-01"),
+       rec("I06", "2027-02-02"), rec("I07", "2027-02-02", "na", "No blasting this month")]
+JAN = [rec("I15", "2027-01-31"), rec("I24", "2027-01-31")]
 
 
 def store(at, unmatched=()):
@@ -61,14 +60,15 @@ with sync_playwright() as p:
     st = lambda k: pg.get_attribute(f'[data-k="{k}"]', "class").replace(" lg", "")
     ok("done, n/a, missed, open", [st("I01|2027-02-10|1"), st("I01|2027-02-09|1"), st("I01|2027-02-08|1"), st("I03|2027-02-10|1")], ["bx done", "bx na nt", "bx missed", "bx open"])
     ok("2 a day fills both, 3rd ignored", [st("I02|2027-02-10|1"), st("I02|2027-02-10|2"), st("I02|2027-02-09|1")], ["bx done", "bx done", "bx missed"])
-    ok("weekly goes to its Monday", [st("I14|2027-02-01|1"), st("I14|2027-02-01|2"), st("I14|2027-02-01|3"), st("I19|2027-02-01|1")], ["bx done", "bx done", "bx missed", "bx done"])
-    ok("monthly", st("I04|2027-02-01|1"), "bx done")
-    ok("pool: substitute meets target", st(f"{draw[4]}|2027-02-01|1"), "bx spare")
+    ok("weekly goes to its Monday", [st("I14|2027-02-01|1"), st("I14|2027-02-01|2"), st("I14|2027-02-01|3")], ["bx done", "bx done", "bx missed"])
+    ok("monthly, and CCVs monthly", [st(f"{i}|2027-02-01|1") for i in ("I04", "I19", "I06", "I07", "I08")], ["bx done", "bx done", "bx done", "bx na nt", "bx open"])
+    ok("no weekly CCV left", "CCV" in pg.inner_text("#ptWeek"), False)
+    ok("past CCV with no record is to confirm, other monthly is missed", [st("I16|2027-01-01|1"), st("I04|2027-01-01|1")], ["bx check", "bx missed"])
     before = pg.evaluate("localStorage.length")
     pg.click('[data-k="I03|2027-02-10|1"]')
     ok("empty box cannot be ticked", [st("I03|2027-02-10|1"), pg.is_visible("#pop"), pg.evaluate("localStorage.length") == before], ["bx open", False, True])
-    # done: I01 1 + I02 2 + I14 2 + I19 1 + I04 1 + pool 5 = 12; due daily to 9 Feb 9*12=108 less 1 n/a, week 1 = 18
-    ok("kpi", pg.locator("#pKpis .v").all_inner_texts(), [f"{100 * 12 // (12 + 107 + 10)}%", "12", str(9 + 18 + 3), str(107 + 10), "1"])
+    # done: I01 1 + I02 2 + I14 2 + I19 + I04 + I06 = 8; missed: 9 days * 12 less 1 n/a, week 1 = 6 - 2; open: today 9, week 6, month 19 - 3 done - 1 n/a
+    ok("kpi", pg.locator("#pKpis .v").all_inner_texts(), [f"{100 * 8 // (8 + 111)}%", "8", str(9 + 6 + 15), str(107 + 4), "2"])
     ok("unmatched shown", "9 Feb 2027, A <i>B (blank)" in pg.inner_text("#pBad"), True)
     pg.click('[data-k="I01|2027-02-09|1"]')
     ok("detail", ["No blasting" in pg.inner_text("#pop"), "SMITH <b>Jo" in pg.inner_text("#pop"), pg.locator("#pop textarea").count(), pg.get_attribute("#pop a", "href")[:47]], [True, True, 0, "https://au.peopletray.com/reports/getworkflowch"])
@@ -80,11 +80,13 @@ with sync_playwright() as p:
         pg.click("#pCsv")
     dl.value.save_as(OUT / "planner.csv")
     rows = list(csv.reader(open(OUT / "planner.csv", encoding="utf-8-sig")))
-    ok("csv done", (sum(r[9] == "Done" for r in rows), rows[0][-1]), (13, "PeopleTray record"))
+    ok("csv done", (sum(r[9] == "Done" for r in rows), rows[0][-1]), (10, "PeopleTray record"))
     pg.select_option("#pMonth", "0")
-    ok("Jan record on week of 25 Jan", st("I15|2027-01-25|1"), "bx done")
+    ok("Jan records", [st("I24|2027-01-25|1"), st("I15|2027-01-01|1")], ["bx done", "bx done"])
+    ok("Jan CCVs to confirm", "plus 14 CCVs to confirm" in pg.inner_text("#pKpis"), True)
+    pg.screenshot(path=str(OUT / "planner_jan.png"), full_page=True)
     pg.click("#pmY")
-    ok("year total Dec", pg.locator("#ptYear tbody tr").last.locator("td").nth(12).inner_text(), f"{12 * 31 + 18 * 4 + 4} planned")
+    ok("year total Dec", pg.locator("#ptYear tbody tr").last.locator("td").nth(12).inner_text(), f"{12 * 31 + 6 * 4 + 19} planned")
     trk = (ROOT / "private" / "preview.html").read_text(encoding="utf-8")
     ok("planner is gone from the tracker", ["planner" in trk.lower(), "OZL-" in trk], [False, False])
     q = page(br, store("2027-02-09T19:00:00"))
